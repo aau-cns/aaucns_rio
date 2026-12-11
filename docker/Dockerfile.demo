@@ -1,0 +1,32 @@
+# Headless demo image for aaucns_rio (IROS 2024, "Tightly-Coupled Factor Graph
+# Formulation For Radar-Inertial Odometry"), layered on the image built from
+# the upstream docker/Dockerfile (ROS Noetic, Eigen 3.4, GTSAM 4.3 from source,
+# ti_mmwave_rospkg + serial, catkin_make of this package). CPU only.
+#
+# Build (from the repository root; the upstream .dockerignore hides docker/
+# from a repo-root context, so this layer uses docker/ as its context):
+#   docker build --progress=plain -f docker/Dockerfile -t osrr/aau-cns__aaucns_rio:upstream .
+#   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/aau-cns__aaucns_rio:demo docker
+#
+# Run the demo (replays the two example bags awr_6/awr_7 (~90 MB each, baked
+# into the image) through the EKF and the factor-graph backends with the
+# deterministic replay nodes, scores each trajectory against the Vicon ground
+# truth inside the bags (SE(3)-aligned ATE), prints "[demo] RESULT: PASS|FAIL"):
+#   docker run --rm --name osrr_aaucns_rio osrr/aau-cns__aaucns_rio:demo
+# Options: -e DEMO_BAGS="awr_6" -e DEMO_BACKENDS="fg" -e DEMO_ATE_MAX=1.0
+#          -e ROS_MASTER_PORT=11383 (private roscore inside the container)
+#          -v $PWD/out:/data/out   (keep replayed bags and TUM trajectories)
+# Interactive shell:
+#   docker run --rm -it --name osrr_aaucns_rio osrr/aau-cns__aaucns_rio:demo bash
+ARG BASE_IMAGE=osrr/aau-cns__aaucns_rio:upstream
+FROM ${BASE_IMAGE}
+
+RUN mkdir -p /data/bags \
+    && curl -fsSL -o /data/bags/awr_6.bag https://cns-data.aau.at/rio_dataset/awr_6.bag \
+    && curl -fsSL -o /data/bags/awr_7.bag https://cns-data.aau.at/rio_dataset/awr_7.bag
+
+COPY demo/ /opt/demo/
+RUN chmod +x /opt/demo/*.bash /opt/demo/*.py
+
+ENV ROS_MASTER_PORT=11383
+CMD ["/opt/demo/run_demo.bash"]
